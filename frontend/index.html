@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>S3ntient</title>
+  <link rel="icon" type="image/png" href="/logo.png">
+  <script src="https://cdn.jsdelivr.net/npm/amazon-cognito-identity-js@6/dist/amazon-cognito-identity.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #0f0f0f; color: #e0e0e0; min-height: 100vh; }
+
+    .app { display: none; flex-direction: column; min-height: 100vh; }
+    .app.visible { display: flex; }
+
+    /* Shared brand row */
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon { width: 36px; height: 36px; flex-shrink: 0; }
+    .brand-text { display: flex; flex-direction: column; gap: 1px; }
+    .brand-name { font-size: 20px; font-weight: 700; color: #fff; letter-spacing: -0.4px; }
+    .brand-tagline { font-size: 11px; color: #666; }
+
+    /* Navbar */
+    .navbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 32px;
+      border-bottom: 1px solid #1a1a1a;
+      background: #0f0f0f;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .navbar-actions { display: flex; align-items: center; gap: 12px; }
+    .navbar-email { font-size: 13px; color: #555; }
+
+    /* Auth */
+    .auth-container { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+    .auth-box {
+      background: #141414;
+      border: 1px solid #222;
+      border-radius: 16px;
+      padding: 44px 40px;
+      width: 100%;
+      max-width: 420px;
+    }
+    .auth-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+    .auth-brand-icon { width: 44px; height: 44px; flex-shrink: 0; }
+    .auth-brand-text { display: flex; flex-direction: column; gap: 3px; }
+    .auth-brand-name { font-size: 24px; font-weight: 700; color: #fff; letter-spacing: -0.5px; }
+    .auth-brand-tagline { font-size: 12px; color: #555; }
+
+    .tab-buttons { display: flex; gap: 6px; margin-bottom: 24px; background: #1a1a1a; padding: 4px; border-radius: 10px; }
+    .tab-btn { flex: 1; padding: 8px; border: none; background: transparent; color: #666; border-radius: 8px; cursor: pointer; font-size: 14px; transition: all 0.15s; }
+    .tab-btn.active { background: #2a2a2a; color: #fff; }
+
+    .auth-form { display: none; flex-direction: column; gap: 12px; }
+    .auth-form.active { display: flex; }
+
+    input {
+      background: #1a1a1a;
+      border: 1px solid #252525;
+      border-radius: 10px;
+      padding: 13px 14px;
+      color: #e0e0e0;
+      font-size: 14px;
+      outline: none;
+      width: 100%;
+      transition: border-color 0.15s;
+    }
+    input:focus { border-color: #E8872A; }
+
+    .btn-primary {
+      background: #E8872A;
+      color: #000;
+      border: none;
+      border-radius: 10px;
+      padding: 13px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      transition: opacity 0.15s;
+    }
+    .btn-primary:hover { opacity: 0.88; }
+    .btn-secondary {
+      background: transparent;
+      color: #666;
+      border: 1px solid #252525;
+      border-radius: 10px;
+      padding: 11px;
+      font-size: 13px;
+      cursor: pointer;
+      width: 100%;
+      transition: all 0.15s;
+    }
+    .btn-secondary:hover { border-color: #444; color: #e0e0e0; }
+    .btn-outline {
+      background: transparent;
+      color: #888;
+      border: 1px solid #2a2a2a;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-outline:hover { border-color: #444; color: #e0e0e0; }
+    .btn-link { background: none; border: none; color: #E8872A; font-size: 13px; cursor: pointer; padding: 0; }
+    .btn-link:hover { text-decoration: underline; }
+
+    .msg { font-size: 13px; padding: 10px 13px; border-radius: 8px; display: none; }
+    .msg.error { background: #2a1515; color: #f87171; border: 1px solid #3a1f1f; display: block; }
+    .msg.success { background: #152a1e; color: #4ade80; border: 1px solid #1f3a2a; display: block; }
+
+    #verify-form, #forgot-form, #reset-form { display: none; flex-direction: column; gap: 12px; }
+    #verify-form.active, #forgot-form.active, #reset-form.active { display: flex; }
+
+    /* Main */
+    .main-content { flex: 1; max-width: 860px; width: 100%; margin: 0 auto; padding: 32px 24px; }
+    .section-label { font-size: 11px; font-weight: 600; color: #555; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+
+    .upload-zone {
+      border: 1.5px dashed #252525;
+      border-radius: 14px;
+      padding: 28px 24px;
+      text-align: center;
+      cursor: pointer;
+      margin-bottom: 8px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .upload-zone:hover, .upload-zone.dragover { border-color: #E8872A; background: #161410; }
+    .upload-zone strong { color: #ccc; display: block; margin-bottom: 4px; font-size: 15px; }
+    .upload-zone p { color: #555; font-size: 13px; }
+    #file-input { display: none; }
+    .upload-status { font-size: 13px; color: #666; min-height: 20px; margin-bottom: 24px; }
+
+    .chat-wrapper { background: #141414; border: 1px solid #1e1e1e; border-radius: 16px; overflow: hidden; }
+    .chat-messages {
+      height: 420px; overflow-y: auto; padding: 24px;
+      display: flex; flex-direction: column; gap: 20px;
+      scrollbar-width: thin; scrollbar-color: #2a2a2a transparent;
+    }
+    .message { max-width: 82%; }
+    .message.user { align-self: flex-end; }
+    .message.assistant { align-self: flex-start; }
+    .message-label { font-size: 11px; color: #444; margin-bottom: 5px; font-weight: 500; }
+    .message.user .message-label { text-align: right; }
+    .message-bubble { padding: 13px 16px; border-radius: 14px; font-size: 14px; line-height: 1.65; }
+    .message.user .message-bubble { background: #E8872A; color: #000; font-weight: 500; }
+    .message.assistant .message-bubble { background: #1e1e1e; color: #d0d0d0; border: 1px solid #252525; }
+    .empty-chat { color: #3a3a3a; font-size: 14px; text-align: center; margin: auto; }
+
+    .chat-input-row { display: flex; gap: 10px; padding: 16px 20px; border-top: 1px solid #1e1e1e; background: #111; }
+    .chat-input-row input { flex: 1; background: #1a1a1a; border-color: #222; }
+    .btn-send {
+      background: #E8872A; color: #000; border: none; border-radius: 10px;
+      padding: 12px 20px; font-size: 14px; font-weight: 600; cursor: pointer;
+      white-space: nowrap; transition: opacity 0.15s;
+    }
+    .btn-send:hover { opacity: 0.88; }
+    .btn-send:disabled { background: #2a2a2a; color: #555; cursor: not-allowed; opacity: 1; }
+  </style>
+</head>
+<body>
+
+<!-- SVG eye icon — reusable via <use> -->
+<svg style="display:none">
+  <symbol id="eye-icon" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <!-- Outer diamond eye shape -->
+    <path d="M32 6 L58 32 L32 58 L6 32 Z" stroke="#E8872A" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
+    <!-- Inner eye curves -->
+    <path d="M10 32 Q32 14 54 32 Q32 50 10 32 Z" stroke="#E8872A" stroke-width="2" fill="none"/>
+    <!-- Iris circle -->
+    <circle cx="32" cy="32" r="9" stroke="#E8872A" stroke-width="2" fill="none"/>
+    <!-- Pupil / cube suggestion -->
+    <rect x="27" y="27" width="10" height="10" rx="2" fill="#E8872A" opacity="0.9"/>
+    <!-- Corner accent lines -->
+    <line x1="32" y1="6" x2="32" y2="14" stroke="#E8872A" stroke-width="1.5" opacity="0.5"/>
+    <line x1="32" y1="50" x2="32" y2="58" stroke="#E8872A" stroke-width="1.5" opacity="0.5"/>
+    <line x1="6" y1="32" x2="14" y2="32" stroke="#E8872A" stroke-width="1.5" opacity="0.5"/>
+    <line x1="50" y1="32" x2="58" y2="32" stroke="#E8872A" stroke-width="1.5" opacity="0.5"/>
+  </symbol>
+</svg>
+
+<!-- AUTH -->
+<div class="auth-container" id="auth-container">
+  <div class="auth-box">
+    <div class="auth-brand">
+      <svg class="auth-brand-icon"><use href="#eye-icon"/></svg>
+      <div class="auth-brand-text">
+        <span class="auth-brand-name">S3ntient</span>
+        <span class="auth-brand-tagline">Your AI-powered document assistant</span>
+      </div>
+    </div>
+
+    <div class="tab-buttons">
+      <button class="tab-btn active" onclick="showTab('login')">Sign in</button>
+      <button class="tab-btn" onclick="showTab('register')">Sign up</button>
+    </div>
+
+    <div class="auth-form active" id="login-form">
+      <input type="email" id="login-email" placeholder="Email" />
+      <input type="password" id="login-password" placeholder="Password" />
+      <div class="msg" id="login-msg"></div>
+      <button class="btn-primary" onclick="login()">Sign in</button>
+      <div style="text-align:center;margin-top:4px">
+        <button class="btn-link" onclick="showForgot()">Forgot your password?</button>
+      </div>
+    </div>
+
+    <div class="auth-form" id="register-form">
+      <input type="email" id="reg-email" placeholder="Email" />
+      <input type="password" id="reg-password" placeholder="Password (min. 8 characters)" />
+      <div class="msg" id="register-msg"></div>
+      <button class="btn-primary" onclick="register()">Create account</button>
+    </div>
+
+    <div id="verify-form">
+      <p style="color:#666;font-size:13px;margin-bottom:4px">Enter the verification code sent to your email</p>
+      <input type="text" id="verify-code" placeholder="Verification code" />
+      <div class="msg" id="verify-msg"></div>
+      <button class="btn-primary" onclick="verify()">Verify account</button>
+      <button class="btn-secondary" onclick="resendCode()">Resend code</button>
+    </div>
+
+    <div id="forgot-form">
+      <p style="color:#666;font-size:13px;margin-bottom:4px">Enter your email and we'll send a reset code</p>
+      <input type="email" id="forgot-email" placeholder="Email" />
+      <div class="msg" id="forgot-msg"></div>
+      <button class="btn-primary" onclick="sendResetCode()">Send reset code</button>
+      <button class="btn-secondary" onclick="showTab('login')">Back to sign in</button>
+    </div>
+
+    <div id="reset-form">
+      <p style="color:#666;font-size:13px;margin-bottom:4px">Enter the code from your email and your new password</p>
+      <input type="text" id="reset-code" placeholder="Reset code" />
+      <input type="password" id="reset-password" placeholder="New password (min. 8 characters)" />
+      <div class="msg" id="reset-msg"></div>
+      <button class="btn-primary" onclick="resetPassword()">Reset password</button>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div class="app" id="app">
+  <nav class="navbar">
+    <div class="brand-row">
+      <svg class="brand-icon"><use href="#eye-icon"/></svg>
+      <div class="brand-text">
+        <span class="brand-name">S3ntient</span>
+        <span class="brand-tagline">Your AI-powered document assistant</span>
+      </div>
+    </div>
+    <div class="navbar-actions">
+      <span class="navbar-email" id="user-email"></span>
+      <button class="btn-outline" onclick="logout()">Sign out</button>
+    </div>
+  </nav>
+
+  <div class="main-content">
+    <div class="section-label">Upload document</div>
+    <div class="upload-zone" id="upload-zone"
+      onclick="document.getElementById('file-input').click()"
+      ondragover="event.preventDefault();this.classList.add('dragover')"
+      ondragleave="this.classList.remove('dragover')"
+      ondrop="handleDrop(event)">
+      <strong>Upload PDF</strong>
+      <p>Click or drag a PDF file here</p>
+      <input type="file" id="file-input" accept=".pdf" onchange="uploadFile(this.files[0])">
+    </div>
+    <div class="upload-status" id="upload-status"></div>
+
+    <div class="section-label">Ask a question</div>
+    <div class="chat-wrapper">
+      <div class="chat-messages" id="chat-messages">
+        <div class="empty-chat">Upload a PDF and ask your first question</div>
+      </div>
+      <div class="chat-input-row">
+        <input type="text" id="question-input"
+          placeholder="Ask anything about your documents..."
+          onkeydown="if(event.key==='Enter')sendQuestion()" />
+        <button class="btn-send" id="send-btn" onclick="sendQuestion()">Send</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const CONFIG = {
+    API_URL:   "https://hvchrs62nh.execute-api.us-east-1.amazonaws.com/dev-v2",
+    POOL_ID:   "us-east-1_6hasjgCHb",
+    CLIENT_ID: "105o9hs3qk038l7o3luk906n0v"
+  };
+
+  const userPool = new AmazonCognitoIdentity.CognitoUserPool({
+    UserPoolId: CONFIG.POOL_ID, ClientId: CONFIG.CLIENT_ID
+  });
+
+  let currentUser = null, idToken = null, pendingEmail = null, sessionId = null;
+
+  function showTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach((b,i) =>
+      b.classList.toggle('active', (i===0&&tab==='login')||(i===1&&tab==='register')));
+    document.getElementById('login-form').classList.toggle('active', tab==='login');
+    document.getElementById('register-form').classList.toggle('active', tab==='register');
+    document.getElementById('verify-form').style.display = 'none';
+    document.getElementById('forgot-form').classList.remove('active');
+    document.getElementById('reset-form').classList.remove('active');
+    document.querySelector('.tab-buttons').style.display = 'flex';
+  }
+
+  function showForgot() {
+    document.getElementById('login-form').classList.remove('active');
+    document.querySelector('.tab-buttons').style.display = 'none';
+    document.getElementById('forgot-form').classList.add('active');
+  }
+
+  function register() {
+    const email = document.getElementById('reg-email').value.trim();
+    const password = document.getElementById('reg-password').value;
+    const msg = document.getElementById('register-msg');
+    if (!email || !password) { showMsg(msg, 'Please fill in all fields', 'error'); return; }
+    const attrs = [new AmazonCognitoIdentity.CognitoUserAttribute({ Name: 'email', Value: email })];
+    userPool.signUp(email, password, attrs, null, (err) => {
+      if (err) { showMsg(msg, err.message, 'error'); return; }
+      pendingEmail = email;
+      document.getElementById('register-form').classList.remove('active');
+      document.querySelector('.tab-buttons').style.display = 'none';
+      document.getElementById('verify-form').style.display = 'flex';
+      showMsg(document.getElementById('verify-msg'), 'Code sent to ' + email, 'success');
+    });
+  }
+
+  function verify() {
+    const code = document.getElementById('verify-code').value.trim();
+    const msg = document.getElementById('verify-msg');
+    if (!code) { showMsg(msg, 'Enter the verification code', 'error'); return; }
+    const cu = new AmazonCognitoIdentity.CognitoUser({ Username: pendingEmail, Pool: userPool });
+    cu.confirmRegistration(code, true, (err) => {
+      if (err) { showMsg(msg, err.message, 'error'); return; }
+      showMsg(msg, 'Account verified. You can now sign in.', 'success');
+      setTimeout(() => {
+        document.getElementById('verify-form').style.display = 'none';
+        document.querySelector('.tab-buttons').style.display = 'flex';
+        showTab('login');
+      }, 1500);
+    });
+  }
+
+  function resendCode() {
+    if (!pendingEmail) return;
+    const cu = new AmazonCognitoIdentity.CognitoUser({ Username: pendingEmail, Pool: userPool });
+    cu.resendConfirmationCode((err) => {
+      const msg = document.getElementById('verify-msg');
+      if (err) showMsg(msg, err.message, 'error');
+      else showMsg(msg, 'Code resent', 'success');
+    });
+  }
+
+  function login() {
+    const email = document.getElementById('login-email').value.trim();
+    const password = document.getElementById('login-password').value;
+    const msg = document.getElementById('login-msg');
+    if (!email || !password) { showMsg(msg, 'Please fill in all fields', 'error'); return; }
+    const authDetails = new AmazonCognitoIdentity.AuthenticationDetails({ Username: email, Password: password });
+    const cu = new AmazonCognitoIdentity.CognitoUser({ Username: email, Pool: userPool });
+    cu.authenticateUser(authDetails, {
+      onSuccess: (result) => {
+        idToken = result.getIdToken().getJwtToken();
+        currentUser = cu; sessionId = crypto.randomUUID();
+        document.getElementById('user-email').textContent = email;
+        document.getElementById('auth-container').style.display = 'none';
+        document.getElementById('app').classList.add('visible');
+      },
+      onFailure: (err) => showMsg(msg, err.message, 'error')
+    });
+  }
+
+  function sendResetCode() {
+    const email = document.getElementById('forgot-email').value.trim();
+    const msg = document.getElementById('forgot-msg');
+    if (!email) { showMsg(msg, 'Enter your email', 'error'); return; }
+    pendingEmail = email;
+    const cu = new AmazonCognitoIdentity.CognitoUser({ Username: email, Pool: userPool });
+    cu.forgotPassword({
+      onSuccess: () => {},
+      onFailure: (err) => showMsg(msg, err.message, 'error'),
+      inputVerificationCode: () => {
+        document.getElementById('forgot-form').classList.remove('active');
+        document.getElementById('reset-form').classList.add('active');
+        showMsg(document.getElementById('reset-msg'), 'Code sent to ' + email, 'success');
+      }
+    });
+  }
+
+  function resetPassword() {
+    const code = document.getElementById('reset-code').value.trim();
+    const password = document.getElementById('reset-password').value;
+    const msg = document.getElementById('reset-msg');
+    if (!code || !password) { showMsg(msg, 'Fill in all fields', 'error'); return; }
+    const cu = new AmazonCognitoIdentity.CognitoUser({ Username: pendingEmail, Pool: userPool });
+    cu.confirmPassword(code, password, {
+      onSuccess: () => {
+        showMsg(msg, 'Password reset successfully. You can now sign in.', 'success');
+        setTimeout(() => {
+          document.getElementById('reset-form').classList.remove('active');
+          document.querySelector('.tab-buttons').style.display = 'flex';
+          showTab('login');
+        }, 1500);
+      },
+      onFailure: (err) => showMsg(msg, err.message, 'error')
+    });
+  }
+
+  function logout() {
+    if (currentUser) currentUser.signOut();
+    idToken = null; currentUser = null; sessionId = null;
+    document.getElementById('auth-container').style.display = 'flex';
+    document.getElementById('app').classList.remove('visible');
+    document.getElementById('chat-messages').innerHTML =
+      '<div class="empty-chat">Upload a PDF and ask your first question</div>';
+    showTab('login');
+  }
+
+  function handleDrop(e) {
+    e.preventDefault();
+    document.getElementById('upload-zone').classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file) uploadFile(file);
+  }
+
+  async function uploadFile(file) {
+    if (!file || !file.name.endsWith('.pdf')) { setStatus('Only PDF files are allowed', true); return; }
+    setStatus('Requesting upload URL...');
+    try {
+      const res = await apiFetch('/upload', { filename: file.name });
+      setStatus('Uploading to S3...');
+      await fetch(res.upload_url, { method: 'PUT', body: file, headers: { 'Content-Type': 'application/pdf' } });
+      setStatus('✓ "' + file.name + '" uploaded. Processing embeddings in the background...');
+    } catch (e) { setStatus('Upload error: ' + e.message, true); }
+  }
+
+  function setStatus(msg, isError) {
+    const el = document.getElementById('upload-status');
+    el.textContent = msg;
+    el.style.color = isError ? '#f87171' : '#666';
+  }
+
+  async function sendQuestion() {
+    const input = document.getElementById('question-input');
+    const question = input.value.trim();
+    if (!question) return;
+    input.value = '';
+    document.getElementById('send-btn').disabled = true;
+    addMessage('user', question);
+    try {
+      const res = await apiFetch('/query', { question, session_id: sessionId });
+      addMessage('assistant', res.answer);
+    } catch (e) { addMessage('assistant', 'Error getting response: ' + e.message); }
+    document.getElementById('send-btn').disabled = false;
+    input.focus();
+  }
+
+  function addMessage(role, text) {
+    const container = document.getElementById('chat-messages');
+    const empty = container.querySelector('.empty-chat');
+    if (empty) empty.remove();
+    const msg = document.createElement('div');
+    msg.className = 'message ' + role;
+    msg.innerHTML = '<div class="message-label">' + (role === 'user' ? 'You' : 'S3ntient') + '</div><div class="message-bubble">' + text.replace(/\n/g, '<br>') + '</div>';
+    container.appendChild(msg);
+    container.scrollTop = container.scrollHeight;
+  }
+
+  async function apiFetch(path, body) {
+    const res = await fetch(CONFIG.API_URL + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': idToken },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  }
+
+  function showMsg(el, text, type) {
+    el.textContent = text; el.className = 'msg ' + type;
+  }
+
+  const existing = userPool.getCurrentUser();
+  if (existing) {
+    existing.getSession((err, session) => {
+      if (!err && session.isValid()) {
+        idToken = session.getIdToken().getJwtToken();
+        currentUser = existing; sessionId = crypto.randomUUID();
+        existing.getUserAttributes((e, attrs) => {
+          const email = attrs?.find(a => a.Name === 'email')?.Value || '';
+          document.getElementById('user-email').textContent = email;
+        });
+        document.getElementById('auth-container').style.display = 'none';
+        document.getElementById('app').classList.add('visible');
+      }
+    });
+  }
+</script>
+</body>
+</html>

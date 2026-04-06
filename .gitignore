@@ -1,0 +1,30 @@
+# Terraform — nunca subir estado ni variables con valores reales
+**/.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfvars
+.terraform.lock.hcl
+
+# Credenciales y secretos
+*.csv
+*.pem
+*.key
+.env
+secrets.*
+*.secret
+
+# Python
+__pycache__/
+*.pyc
+*.zip
+*.egg-info/
+
+# Docker
+.dockerignore
+
+# VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db

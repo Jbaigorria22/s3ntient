@@ -1,0 +1,1 @@
+{"httpMethod":"POST","body":"{\"question\":\"test\",\"session_id\":\"test\"}","requestContext":{"authorizer":{"claims":{"sub":"test-user"}}}}
